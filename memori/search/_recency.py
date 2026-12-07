@@ -40,13 +40,25 @@ def _parse_timestamp(value: object) -> datetime | None:
     return moment.astimezone(timezone.utc)
 
 
+def _coerce_half_life(value: object) -> float | None:
+    """Normalize a user-supplied half-life to a float, or ``None`` if unusable."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return None
+    try:
+        half_life = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(half_life):
+        return None
+    return half_life
+
+
 def decay_enabled(half_life_days: object) -> bool:
     """True when recency decay should participate in ranking."""
-    try:
-        half_life = float(half_life_days)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    half_life = _coerce_half_life(half_life_days)
+    if half_life is None:
         return False
-    return math.isfinite(half_life) and half_life > _MIN_HALF_LIFE_DAYS
+    return half_life > _MIN_HALF_LIFE_DAYS
 
 
 def recency_weight(
@@ -65,12 +77,8 @@ def recency_weight(
     parsed, including future timestamps) yields ``1.0`` so ranking behavior is
     unchanged unless recency decay is explicitly enabled.
     """
-    try:
-        half_life = float(half_life_days)
-    except (TypeError, ValueError):
-        return 1.0
-
-    if not math.isfinite(half_life) or half_life <= _MIN_HALF_LIFE_DAYS:
+    half_life = _coerce_half_life(half_life_days)
+    if half_life is None or half_life <= _MIN_HALF_LIFE_DAYS:
         return 1.0
 
     moment = _parse_timestamp(date_created)

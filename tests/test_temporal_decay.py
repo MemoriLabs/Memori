@@ -156,3 +156,22 @@ def test_recency_decay_applies_to_db_backed_search(mocker):
     )
 
     assert [row.id for row in result] == [2, 1]
+
+
+@pytest.mark.parametrize("value", [True, False, [], {}, 0j, b"30"])
+def test_recency_weight_rejects_non_numeric_half_life_types(value):
+    # bools and containers must not be coerced into a half-life.
+    assert recency_weight(_ts(10), half_life_days=value, now=NOW) == 1.0
+
+
+def test_decay_enabled_flags():
+    from memori.search._recency import decay_enabled
+
+    assert decay_enabled(30) is True
+    assert decay_enabled("30") is True
+    assert decay_enabled(0) is False
+    assert decay_enabled(-1) is False
+    assert decay_enabled(None) is False
+    assert decay_enabled(float("nan")) is False
+    assert decay_enabled(float("inf")) is False
+    assert decay_enabled(True) is False
