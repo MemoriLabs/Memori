@@ -22,3 +22,4 @@ class AugmentationInput:
     process_id: str | None
     conversation_messages: list[ConversationMessage]
     system_prompt: str | None = None
+    extraction_language: str | None = None

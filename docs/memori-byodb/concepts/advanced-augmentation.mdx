@@ -113,6 +113,44 @@ db.close();
 | `memori_entity_fact`          | Extracted facts with vector embeddings       |
 | `memori_process_attribute`    | Process-level attributes and characteristics |
 
+## Extraction Language
+
+By default extracted facts are produced in English, even when the conversation
+happened in another language. Set an ISO 639-1 language code to keep facts in
+the language your users actually speak — the original wording is preserved
+instead of translated, which avoids semantic drift between a native-language
+query and an English-translated fact.
+
+```python
+from memori import Memori
+
+# Keep facts in Swedish
+mem = Memori(conn=SessionLocal, extraction_language="sv")
+```
+
+```python
+# Or set it later, including resetting to the default
+mem.extraction_language = "de"
+mem.extraction_language = None   # back to the service default
+```
+
+```bash
+# Or configure it with an environment variable
+export MEMORI_EXTRACTION_LANGUAGE=sv
+```
+
+| Value                | Behavior                                          |
+| -------------------- | ------------------------------------------------- |
+| ISO 639-1 code (`sv`, `de`, `ja`) | Facts are extracted in that language |
+| `None`, `"auto"`, or unset        | Service default (English)   |
+| Anything else        | `ValueError` (or `TypeError` for non-strings)      |
+
+The hint is sent as `meta.extraction.language` in the augmentation payload and
+is omitted entirely when no language is configured, so the payload is unchanged
+for existing deployments. Pair it with a multilingual embedding model (for
+example a `paraphrase-multilingual-MiniLM` variant) so recall works across the
+same language space as the stored facts.
+
 ## Semantic Triples
 
 Advanced Augmentation uses named-entity recognition to extract semantic triples (subject, predicate, object). These form the building blocks of the [Knowledge Graph](/docs/memori-byodb/concepts/knowledge-graph).
