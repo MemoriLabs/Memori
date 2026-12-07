@@ -30,6 +30,7 @@ from memori.llm._providers import OpenAi as LlmProviderOpenAi
 from memori.llm._providers import PydanticAi as LlmProviderPydanticAi
 from memori.llm._providers import XAi as LlmProviderXAi
 from memori.memory.augmentation import Manager as AugmentationManager
+from memori.memory.augmentation._language import normalize_language
 from memori.memory.recall import CloudRecallResponse, Recall, RecallFact
 from memori.native import RustCoreAdapter
 from memori.storage import Manager as StorageManager
@@ -122,6 +123,7 @@ class Memori:
         api_key: str | None = None,
         base_url: str | None = None,
         use_rust_core: bool | None = None,
+        extraction_language: str | None = None,
     ) -> None:
         """Initialize Memori with cloud mode or a user-provided connection.
 
@@ -131,6 +133,9 @@ class Memori:
             api_key: Optional Memori Cloud API key. Defaults to `MEMORI_API_KEY`.
             base_url: Optional Memori Cloud API base URL. Defaults to `MEMORI_API_URL_BASE`.
             use_rust_core: When not None, overrides env for BYODB Rust engine use.
+            extraction_language: Optional ISO 639-1 code (e.g. `"sv"`) for the
+                language facts are extracted in. `None`/"auto" keeps the service
+                default. Defaults to `MEMORI_EXTRACTION_LANGUAGE`.
         """
         from memori._logging import set_truncate_enabled
 
@@ -150,6 +155,9 @@ class Memori:
 
         if use_rust_core is not None:
             self.config.use_rust_core = use_rust_core
+
+        if extraction_language is not None:
+            self.extraction_language = extraction_language
 
         self.config.storage = StorageManager(self.config).start(conn)
         self.config.augmentation = AugmentationManager(self.config).start(conn)
@@ -184,6 +192,15 @@ class Memori:
         if api_key is None or api_key == "":
             raise MissingMemoriApiKeyError()
         return None
+
+    @property
+    def extraction_language(self) -> str | None:
+        """ISO 639-1 code used for fact extraction, or `None` for the default."""
+        return normalize_language(self.config.extraction_language)
+
+    @extraction_language.setter
+    def extraction_language(self, value: str | None) -> None:
+        self.config.extraction_language = normalize_language(value)
 
     def attribution(
         self,

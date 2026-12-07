@@ -16,6 +16,7 @@ from typing import Any
 
 from memori._exceptions import MemoriApiError
 from memori._network import Api, ApiSubdomain
+from memori.memory.augmentation._language import normalize_language
 from memori.memory.augmentation.augmentations.memori.models import AugmentationInputData
 from memori.memory.augmentation.input import AugmentationInput
 
@@ -58,7 +59,7 @@ def _build_meta(config) -> dict[str, object]:
             ),
         }
 
-    return {
+    meta: dict[str, object] = {
         "attribution": {
             "entity": {"id": config.entity_id},
             "process": {"id": config.process_id},
@@ -69,6 +70,14 @@ def _build_meta(config) -> dict[str, object]:
         "sdk": sdk,
         "storage": storage,
     }
+
+    # Only sent when the caller asked for a specific extraction language, so the
+    # payload is byte-identical to previous behavior by default.
+    language = normalize_language(getattr(config, "extraction_language", None))
+    if language is not None:
+        meta["extraction"] = {"language": language}
+
+    return meta
 
 
 def _post_cloud_augmentation(config, payload: dict) -> None:
@@ -114,6 +123,9 @@ def _enqueue_python_augmentation(
         entity_id=config.entity_id,
         process_id=config.process_id,
         conversation_messages=payload.messages,
+        extraction_language=normalize_language(
+            getattr(config, "extraction_language", None)
+        ),
     )
     augmentation_manager.enqueue(augmentation_input)
 

@@ -86,6 +86,8 @@ class Config:
         self.recall_embeddings_limit = _env_int("MEMORI_RECALL_EMBEDDINGS_LIMIT", 1000)
         self.recall_facts_limit = 5
         self.recall_relevance_threshold = 0.1
+        # ISO 639-1 code for fact extraction, or None for the service default.
+        self.extraction_language = _env_str("MEMORI_EXTRACTION_LANGUAGE", None)
         self.request_backoff_factor = 1
         self.request_num_backoff = 5
         self.request_secs_timeout = 5

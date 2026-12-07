@@ -399,3 +399,45 @@ def test_delete_entity_memories_rejected_for_cockroach_connection_string(
 
     assert mem.config.byodb is False
     assert str(e.value) == "delete_entity_memories is only available in BYODB mode"
+
+
+def _byodb_memori(mocker, **kwargs):
+    mock_conn = mocker.Mock(spec=["cursor", "commit", "rollback"])
+    mock_conn.__module__ = "psycopg"
+    type(mock_conn).__module__ = "psycopg"
+    mock_conn.cursor = mocker.MagicMock(return_value=mocker.MagicMock())
+    return Memori(conn=lambda: mock_conn, **kwargs)
+
+
+def test_extraction_language_defaults_to_none(mocker, monkeypatch):
+    monkeypatch.delenv("MEMORI_EXTRACTION_LANGUAGE", raising=False)
+    mem = _byodb_memori(mocker)
+    assert mem.extraction_language is None
+
+
+def test_extraction_language_kwarg_is_normalized(mocker):
+    mem = _byodb_memori(mocker, extraction_language=" SV ")
+    assert mem.extraction_language == "sv"
+    assert mem.config.extraction_language == "sv"
+
+
+def test_extraction_language_kwarg_auto_disables(mocker):
+    mem = _byodb_memori(mocker, extraction_language="auto")
+    assert mem.extraction_language is None
+    assert mem.config.extraction_language is None
+
+
+def test_extraction_language_rejects_invalid_code(mocker):
+    with pytest.raises(ValueError):
+        _byodb_memori(mocker, extraction_language="swedish")
+
+
+def test_extraction_language_rejects_non_string(mocker):
+    with pytest.raises(TypeError):
+        _byodb_memori(mocker, extraction_language=1)
+
+
+def test_extraction_language_setter_can_reset(mocker):
+    mem = _byodb_memori(mocker, extraction_language="de")
+    mem.extraction_language = None
+    assert mem.config.extraction_language is None
