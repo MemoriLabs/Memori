@@ -29,12 +29,16 @@ def search_facts(
     *,
     query_text: str | None = None,
     candidates: list[FactCandidate] | None = None,
+    temporal_decay_half_life_days: float = 0.0,
 ) -> list[FactSearchResult]:
     """
     Unified search entrypoint.
 
     - DB-backed mode: provide entity_fact_driver, entity_id, query_embedding, embeddings_limit
     - Pre-scored mode: provide candidates (list[FactCandidate])
+
+    ``temporal_decay_half_life_days`` enables exponential recency decay of the
+    fused rank score; ``0`` (the default) keeps the existing ranking behavior.
     """
     if candidates is not None:
         return search_entity_facts_core(
@@ -48,6 +52,7 @@ def search_facts(
             find_similar_embeddings=find_similar_embeddings,
             lexical_scores_for_ids=lexical_scores_for_ids,
             dense_lexical_weights=dense_lexical_weights,
+            temporal_decay_half_life_days=temporal_decay_half_life_days,
         )
 
     if entity_fact_driver is None:
@@ -67,4 +72,5 @@ def search_facts(
         find_similar_embeddings=find_similar_embeddings,
         lexical_scores_for_ids=lexical_scores_for_ids,
         dense_lexical_weights=dense_lexical_weights,
+        temporal_decay_half_life_days=temporal_decay_half_life_days,
     )

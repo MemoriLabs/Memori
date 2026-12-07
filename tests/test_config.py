@@ -52,6 +52,24 @@ def test_recall_env_overrides(monkeypatch):
     assert config.embeddings.model == "google/embeddinggemma-300m"
 
 
+def test_recall_temporal_decay_defaults_disabled(monkeypatch):
+    monkeypatch.delenv("MEMORI_RECALL_TEMPORAL_DECAY_HALF_LIFE_DAYS", raising=False)
+    config = Config()
+    assert config.recall_temporal_decay_half_life_days == 0.0
+
+
+def test_recall_temporal_decay_env_override(monkeypatch):
+    monkeypatch.setenv("MEMORI_RECALL_TEMPORAL_DECAY_HALF_LIFE_DAYS", "14.5")
+    config = Config()
+    assert config.recall_temporal_decay_half_life_days == 14.5
+
+
+def test_recall_temporal_decay_env_invalid_falls_back(monkeypatch):
+    monkeypatch.setenv("MEMORI_RECALL_TEMPORAL_DECAY_HALF_LIFE_DAYS", "not-a-number")
+    config = Config()
+    assert config.recall_temporal_decay_half_life_days == 0.0
+
+
 def test_rust_core_defaults_enabled(monkeypatch):
     monkeypatch.delenv("MEMORI_DISABLE_RUST_CORE", raising=False)
     monkeypatch.delenv("MEMORI_USE_RUST_CORE", raising=False)

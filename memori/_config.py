@@ -36,6 +36,16 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _env_float(name: str, default: float) -> float:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    try:
+        return float(str(raw).strip())
+    except ValueError:
+        return default
+
+
 def _env_str(name: str, default: str | None) -> str | None:
     raw = os.environ.get(name)
     if raw is None:
@@ -86,6 +96,11 @@ class Config:
         self.recall_embeddings_limit = _env_int("MEMORI_RECALL_EMBEDDINGS_LIMIT", 1000)
         self.recall_facts_limit = 5
         self.recall_relevance_threshold = 0.1
+        # Exponential recency decay half-life for fused recall ranking.
+        # 0 disables decay and preserves legacy ranking behavior.
+        self.recall_temporal_decay_half_life_days = _env_float(
+            "MEMORI_RECALL_TEMPORAL_DECAY_HALF_LIFE_DAYS", 0.0
+        )
         self.request_backoff_factor = 1
         self.request_num_backoff = 5
         self.request_secs_timeout = 5

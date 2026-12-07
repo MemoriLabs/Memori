@@ -234,6 +234,9 @@ class Recall:
                     limit,
                     self.config.recall_embeddings_limit,
                     query_text=query,
+                    temporal_decay_half_life_days=getattr(
+                        self.config, "recall_temporal_decay_half_life_days", 0.0
+                    ),
                 )
                 logger.debug("Recall complete - found %d facts", len(facts))
                 break
