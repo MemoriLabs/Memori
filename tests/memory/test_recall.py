@@ -202,6 +202,7 @@ def test_search_facts_success():
                 5,
                 config.recall_embeddings_limit,
                 query_text="What do I like?",
+                temporal_decay_half_life_days=0.0,
             )
 
 

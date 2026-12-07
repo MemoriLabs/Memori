@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added optional temporal decay for recall ranking via
+  `MEMORI_RECALL_TEMPORAL_DECAY_HALF_LIFE_DAYS` /
+  `config.recall_temporal_decay_half_life_days`. When set, the fused
+  semantic + BM25 `rank_score` is multiplied by an exponential age factor
+  (`exp(-ln(2) / half_life_days * age_days)`), so newer facts can outrank
+  stale, contradicting ones. Disabled by default (`0`), leaving existing
+  ranking behavior unchanged. (Refs #639)
+
 - Added input validation for the `query` argument of `Memori.recall(...)`: a
   non-string `query` now raises `TypeError` and an empty or whitespace-only
   `query` raises `ValueError`, matching the existing `limit` validation and

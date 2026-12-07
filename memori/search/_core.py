@@ -14,6 +14,8 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Any, cast
 
+from memori.search._recency import decay_enabled as _decay_enabled
+from memori.search._recency import recency_weight
 from memori.search._types import FactCandidate, FactId, FactSearchResult
 
 logger = logging.getLogger(__name__)
@@ -113,6 +115,21 @@ def _fetch_content_maps(
     return fact_rows, content_map
 
 
+def _recency_map(
+    *,
+    candidate_ids: list[FactId],
+    fact_rows: dict[FactId, dict],
+    temporal_decay_half_life_days: float,
+) -> dict[FactId, float]:
+    return {
+        fid: recency_weight(
+            fact_rows.get(fid, {}).get("date_created"),
+            half_life_days=temporal_decay_half_life_days,
+        )
+        for fid in candidate_ids
+    }
+
+
 def _rank_candidates(
     *,
     candidate_ids: list[FactId],
@@ -121,8 +138,15 @@ def _rank_candidates(
     content_map: dict[FactId, str],
     lexical_scores_for_ids: Callable[..., dict[FactId, float]],
     dense_lexical_weights: Callable[..., tuple[float, float]],
+    fact_rows: dict[FactId, dict] | None = None,
+    temporal_decay_half_life_days: float = 0.0,
 ) -> tuple[list[FactId], dict[FactId, float], dict[FactId, float]]:
     lex_scores: dict[FactId, float] = {}
+    recency = _recency_map(
+        candidate_ids=candidate_ids,
+        fact_rows=fact_rows or {},
+        temporal_decay_half_life_days=temporal_decay_half_life_days,
+    )
 
     if query_text:
         lex_scores = lexical_scores_for_ids(
@@ -130,8 +154,11 @@ def _rank_candidates(
         )
         w_cos, w_lex = dense_lexical_weights(query_text=query_text)
         rank_score_map = {
-            fid: (w_cos * float(similarities_map.get(fid, 0.0)))
-            + (w_lex * float(lex_scores.get(fid, 0.0)))
+            fid: (
+                (w_cos * float(similarities_map.get(fid, 0.0)))
+                + (w_lex * float(lex_scores.get(fid, 0.0)))
+            )
+            * recency.get(fid, 1.0)
             for fid in candidate_ids
         }
 
@@ -145,8 +172,23 @@ def _rank_candidates(
         return base_order, rank_score_map, lex_scores
 
     rank_score_map = {
-        fid: float(similarities_map.get(fid, 0.0)) for fid in candidate_ids
+        fid: float(similarities_map.get(fid, 0.0)) * recency.get(fid, 1.0)
+        for fid in candidate_ids
     }
+
+    if _decay_enabled(temporal_decay_half_life_days):
+        # Without a query the pool arrives pre-ordered by cosine similarity, so
+        # recency decay only changes results if we re-order on the decayed score.
+        base_order = sorted(
+            candidate_ids,
+            key=lambda fid: (
+                float(rank_score_map.get(fid, 0.0)),
+                float(similarities_map.get(fid, 0.0)),
+            ),
+            reverse=True,
+        )
+        return base_order, rank_score_map, lex_scores
+
     return list(candidate_ids), rank_score_map, lex_scores
 
 
@@ -196,6 +238,7 @@ def search_entity_facts_core(
     ],
     lexical_scores_for_ids: Callable[..., dict[FactId, float]],
     dense_lexical_weights: Callable[..., tuple[float, float]],
+    temporal_decay_half_life_days: float = 0.0,
 ) -> list[FactSearchResult]:
     idx_to_original_id: dict[int, FactId] = {}
     if fact_candidates is not None:
@@ -242,6 +285,8 @@ def search_entity_facts_core(
         content_map=cast(dict[FactId, str], content_map),
         lexical_scores_for_ids=lexical_scores_for_ids,
         dense_lexical_weights=dense_lexical_weights,
+        fact_rows=cast(dict[FactId, dict], fact_rows),
+        temporal_decay_half_life_days=temporal_decay_half_life_days,
     )
 
     ordered_ids = base_order[:limit]

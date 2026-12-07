@@ -100,16 +100,46 @@ Each returned fact includes `id`, `content`, `similarity` (0–1 relevance score
 
 Memori uses the native **fastembed** backend with the default **all-MiniLM-L6-v2** embedding model and cosine similarity for semantic search. You can tune recall behavior with these configuration options:
 
-| Option                                  | Default | Description                                        |
-| --------------------------------------- | ------- | -------------------------------------------------- |
-| `mem.config.recall_relevance_threshold` | `0.1`   | Minimum similarity score for a fact to be included |
-| `mem.config.recall_embeddings_limit`    | `1000`  | Maximum number of embeddings to compare against    |
+| Option                                            | Default | Description                                        |
+| ------------------------------------------------- | ------- | -------------------------------------------------- |
+| `mem.config.recall_relevance_threshold`           | `0.1`   | Minimum similarity score for a fact to be included |
+| `mem.config.recall_embeddings_limit`              | `1000`  | Maximum number of embeddings to compare against    |
+| `mem.config.recall_temporal_decay_half_life_days` | `0`     | Recency half-life for ranking; `0` disables decay  |
 
 ```python
 # Example: tune recall for broader or narrower results
 mem.config.recall_relevance_threshold = 0.05  # Lower = more results
 mem.config.recall_embeddings_limit = 500      # Reduce for lower memory usage
 ```
+
+### Recency Decay
+
+Memories accumulate, and a fact stated months ago can outrank a newer,
+contradicting fact because both look equally relevant to the query. Recency
+decay multiplies the fused rank score (semantic similarity + lexical BM25) by an
+exponential age factor:
+
+```
+rank_score = (w_semantic * similarity + w_lexical * bm25) * exp(-ln(2) / half_life_days * age_days)
+```
+
+A fact that is `half_life_days` old keeps half of its rank score, two half-lives
+a quarter, and so on. `similarity` and the relevance threshold are unaffected —
+only ordering changes. Decay is **disabled by default**, so existing deployments
+keep identical ranking behavior.
+
+```python
+# Facts older than ~30 days lose half their ranking weight
+mem.config.recall_temporal_decay_half_life_days = 30
+```
+
+```bash
+# Or via environment variable
+export MEMORI_RECALL_TEMPORAL_DECAY_HALF_LIFE_DAYS=30
+```
+
+Unparsable or future `date_created` values are treated as "no decay", so a
+single malformed timestamp cannot reorder the rest of the result set.
 
 ## Memory Lifecycle
 
