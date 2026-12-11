@@ -715,6 +715,37 @@ def test_inject_recalled_facts_creates_system_message_when_none_exists():
     assert "Relevant context about the user" in result["messages"][0]["content"]
 
 
+def test_inject_recalled_facts_adds_messages_when_missing():
+    config = Config()
+    config.cloud = False
+    config.storage = Mock()
+    config.storage.driver = Mock()
+    config.storage.driver.entity.create.return_value = 1
+    config.entity_id = "test-entity"
+
+    invoke = BaseInvoke(config, "test_method")
+    kwargs = {"prompt": "Hello world"}
+
+    with (
+        patch(
+            "memori.llm.pipelines.recall_injection.extract_user_query",
+            return_value="Hello world",
+        ),
+        patch("memori.memory.recall.Recall") as mock_recall,
+    ):
+        mock_recall.return_value.search_facts.return_value = [
+            {"content": "User likes pizza", "similarity": 0.9},
+        ]
+
+        result = inject_recalled_facts(invoke, kwargs)
+
+    assert "messages" in result
+    assert result["prompt"] == "Hello world"
+    assert result["messages"][0]["role"] == "system"
+    assert "User likes pizza" in result["messages"][0]["content"]
+    assert "Relevant context about the user" in result["messages"][0]["content"]
+
+
 def test_inject_recalled_facts_google_creates_config():
     config = Config()
     config.storage = Mock()
