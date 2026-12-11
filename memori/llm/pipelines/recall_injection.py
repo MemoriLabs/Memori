@@ -211,7 +211,7 @@ def inject_recalled_facts(invoke, kwargs: dict) -> dict:
         existing_instructions = kwargs.get("instructions", "") or ""
         kwargs["instructions"] = existing_instructions + recall_context
     else:
-        messages = kwargs.get("messages", [])
+        messages = kwargs.setdefault("messages", [])
         if messages and messages[0].get("role") == "system":
             messages[0]["content"] = messages[0]["content"] + recall_context
         else:
