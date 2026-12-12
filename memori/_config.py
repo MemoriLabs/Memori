@@ -67,6 +67,7 @@ class Config:
         self.api_key = None
         self.api_url_base = _env_str("MEMORI_API_URL_BASE", None)
         self.augmentation = None
+        self.augmentation_mode = "immediate"
         self.cache = Cache()
         self.debug_truncate = True  # Truncate long content in debug logs
         self.embeddings = Embeddings()

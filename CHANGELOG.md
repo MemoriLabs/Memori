@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   non-string `query` now raises `TypeError` and an empty or whitespace-only
   `query` raises `ValueError`, matching the existing `limit` validation and
   failing fast instead of issuing an empty recall against the database/LLM path.
+- Added optional batch memory augmentation through
+  `Memori(augmentation_mode="batch")` and
+  `Memori.flush_augmentation()`, while keeping immediate per-turn extraction
+  as the default. (Refs #366)
 
 ## [3.3.6] - 2026-05-27
 
