@@ -12,6 +12,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 from concurrent.futures import Future
+from threading import Lock
 from typing import Any
 
 from memori._config import Config
@@ -43,6 +44,8 @@ class Manager:
         self.db_writer_queue_size = DB_WRITER_QUEUE_SIZE
         self._quota_error: Exception | None = None
         self._pending_futures: list[Future[Any]] = []
+        self._batch_lock = Lock()
+        self._pending_augmentation: list[tuple[Any, int | str | None]] = []
 
     def start(self, conn: Callable | Any) -> "Manager":
         """Start the augmentation manager with a database connection.
@@ -69,6 +72,24 @@ class Manager:
         db_writer.ensure_started()
 
         return self
+
+    def add_pending_augmentation(
+        self,
+        payload: Any,
+        conversation_id: int | str | None,
+    ) -> None:
+        """Store an augmentation input until batch extraction is triggered."""
+        with self._batch_lock:
+            self._pending_augmentation.append((payload, conversation_id))
+
+    def drain_pending_augmentation(
+        self,
+    ) -> list[tuple[Any, int | str | None]]:
+        """Return and clear buffered augmentation inputs."""
+        with self._batch_lock:
+            pending = self._pending_augmentation
+            self._pending_augmentation = []
+            return pending
 
     def enqueue(self, input_data: AugmentationInput) -> "Manager":
         if self._quota_error:

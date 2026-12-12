@@ -16,10 +16,20 @@ from typing import Any
 
 from memori._exceptions import MemoriApiError
 from memori._network import Api, ApiSubdomain
-from memori.memory.augmentation.augmentations.memori.models import AugmentationInputData
+from memori.memory.augmentation.augmentations.memori.models import (
+    AugmentationInputData,
+)
 from memori.memory.augmentation.input import AugmentationInput
 
 logger = logging.getLogger(__name__)
+
+_UNSET = object()
+
+
+def _resolve_conversation_id(config, conversation_id: Any) -> Any:
+    if conversation_id is _UNSET:
+        return config.cache.conversation_id
+    return conversation_id
 
 
 def _build_meta(config) -> dict[str, object]:
@@ -95,7 +105,8 @@ def _post_cloud_augmentation(config, payload: dict) -> None:
         raise last_error
 
     raise MemoriApiError(
-        f"cloud augmentation request failed (status={last_status}) after {attempts} attempts"
+        f"cloud augmentation request failed (status={last_status}) "
+        f"after {attempts} attempts"
     )
 
 
@@ -103,34 +114,51 @@ def _send_cloud_augmentation_background(config, payload: dict) -> None:
     try:
         _post_cloud_augmentation(config, payload)
     except Exception as e:  # noqa: BLE001
-        logger.error("cloud augmentation background task failed: %s", e, exc_info=True)
+        logger.error(
+            "cloud augmentation background task failed: %s",
+            e,
+            exc_info=True,
+        )
 
 
 def _enqueue_python_augmentation(
-    config, payload: AugmentationInputData, augmentation_manager
-):
+    config,
+    payload: AugmentationInputData,
+    augmentation_manager,
+    conversation_id: Any = _UNSET,
+) -> None:
+    conversation_id = _resolve_conversation_id(config, conversation_id)
+
     augmentation_input = AugmentationInput(
-        conversation_id=config.cache.conversation_id,
-        entity_id=config.entity_id,
-        process_id=config.process_id,
+        conversation_id=conversation_id,
+        entity_id=payload.attribution.entity.id,
+        process_id=payload.attribution.process.id,
         conversation_messages=payload.messages,
     )
     augmentation_manager.enqueue(augmentation_input)
 
 
 def _submit_rust_augmentation_background(
-    config, payload: AugmentationInputData, augmentation_manager
+    config,
+    payload: AugmentationInputData,
+    augmentation_manager,
+    conversation_id: Any = _UNSET,
 ) -> None:
+    conversation_id = _resolve_conversation_id(config, conversation_id)
+
     rust_core = getattr(config, "rust_core", None)
+
     if rust_core is None:
-        _enqueue_python_augmentation(config, payload, augmentation_manager)
+        _enqueue_python_augmentation(
+            config, payload, augmentation_manager, conversation_id
+        )
         return
 
     try:
         rust_core.submit_augmentation(
-            entity_id=config.entity_id,
-            process_id=config.process_id,
-            conversation_id=config.cache.conversation_id,
+            entity_id=payload.attribution.entity.id,
+            process_id=payload.attribution.process.id,
+            conversation_id=conversation_id,
             conversation_messages=[m.to_dict() for m in payload.messages],
             llm_provider=getattr(getattr(config, "llm", None), "provider", None),
             llm_model=getattr(getattr(config, "llm", None), "version", None),
@@ -145,7 +173,11 @@ def _submit_rust_augmentation_background(
                 getattr(config, "storage_config", None), "dialect", None
             ),
             storage_cockroachdb=bool(
-                getattr(getattr(config, "storage_config", None), "cockroachdb", False)
+                getattr(
+                    getattr(config, "storage_config", None),
+                    "cockroachdb",
+                    False,
+                )
             ),
             sdk_version=getattr(config, "version", None),
         )
@@ -161,40 +193,165 @@ def handle_augmentation(
     kwargs: dict,
     augmentation_manager: Any,
     log_content: Callable[[str], None] | None = None,
+    _from_batch: bool = False,
+    _conversation_id: Any = _UNSET,
 ) -> None:
-    if not config.entity_id and not config.process_id:
+    conversation_id = _resolve_conversation_id(config, _conversation_id)
+
+    entity_id = payload.attribution.entity.id
+    process_id = payload.attribution.process.id
+
+    if not entity_id and not process_id:
+        return
+
+    if not _from_batch and getattr(config, "augmentation_mode", "immediate") == "batch":
+        if augmentation_manager is None:
+            raise RuntimeError("Batch augmentation requires an augmentation manager")
+
+        augmentation_manager.add_pending_augmentation(payload, conversation_id)
+        logger.debug("AA buffered - waiting for batch extraction")
         return
 
     payload_dict = asdict(payload)
+
     if config.cloud is True:
+        meta = _build_meta(config)
+        meta["attribution"] = payload_dict["attribution"]
+
         aug_payload = {
             "conversation": {
                 "messages": payload_dict["messages"],
                 "summary": None,
             },
-            "meta": _build_meta(config),
-            "session": {"id": str(config.session_id)},
+            "meta": meta,
+            "session": {"id": payload.session.id},
         }
 
         executor = getattr(config, "thread_pool_executor", None)
+
         if executor is not None:
-            executor.submit(_send_cloud_augmentation_background, config, aug_payload)
+            executor.submit(
+                _send_cloud_augmentation_background,
+                config,
+                aug_payload,
+            )
         else:
             _send_cloud_augmentation_background(config, aug_payload)
+
         return
 
     rust_core = getattr(config, "rust_core", None)
+
     if rust_core is not None:
         executor = getattr(config, "thread_pool_executor", None)
+
         if executor is not None:
-            executor.submit(
-                _submit_rust_augmentation_background,
-                config,
-                payload,
-                augmentation_manager,
-            )
+            if _from_batch:
+                executor.submit(
+                    _submit_rust_augmentation_background,
+                    config,
+                    payload,
+                    augmentation_manager,
+                    conversation_id,
+                )
+            else:
+                executor.submit(
+                    _submit_rust_augmentation_background,
+                    config,
+                    payload,
+                    augmentation_manager,
+                )
         else:
-            _submit_rust_augmentation_background(config, payload, augmentation_manager)
+            if _from_batch:
+                _submit_rust_augmentation_background(
+                    config,
+                    payload,
+                    augmentation_manager,
+                    conversation_id,
+                )
+            else:
+                _submit_rust_augmentation_background(
+                    config,
+                    payload,
+                    augmentation_manager,
+                )
+
         return
 
-    _enqueue_python_augmentation(config, payload, augmentation_manager)
+    if _from_batch:
+        _enqueue_python_augmentation(
+            config,
+            payload,
+            augmentation_manager,
+            conversation_id,
+        )
+    else:
+        _enqueue_python_augmentation(
+            config,
+            payload,
+            augmentation_manager,
+        )
+
+
+def flush_augmentation(config, augmentation_manager) -> int:
+    """Combine buffered conversation turns and dispatch them for extraction."""
+    pending = augmentation_manager.drain_pending_augmentation()
+
+    if not pending:
+        return 0
+
+    batches = {}
+
+    for payload, conversation_id in pending:
+        key = (
+            payload.attribution.entity.id,
+            payload.attribution.process.id,
+            payload.session.id,
+            conversation_id,
+        )
+
+        if key not in batches:
+            batches[key] = {
+                "payload": payload,
+                "conversation_id": conversation_id,
+                "messages": [],
+            }
+
+        batches[key]["messages"].extend(payload.messages)
+
+    prepared_batches = []
+
+    for batch in batches.values():
+        original = batch["payload"]
+
+        combined_payload = AugmentationInputData(
+            attribution=original.attribution,
+            messages=batch["messages"],
+            session=original.session,
+        )
+
+        prepared_batches.append((combined_payload, batch["conversation_id"]))
+
+    for index, (combined_payload, conversation_id) in enumerate(prepared_batches):
+        try:
+            handle_augmentation(
+                config=config,
+                payload=combined_payload,
+                kwargs={},
+                augmentation_manager=augmentation_manager,
+                log_content=None,
+                _from_batch=True,
+                _conversation_id=conversation_id,
+            )
+        except Exception:
+            # Restore the failed batch and any batches not yet dispatched.
+            for remaining_payload, remaining_conversation_id in prepared_batches[
+                index:
+            ]:
+                augmentation_manager.add_pending_augmentation(
+                    remaining_payload,
+                    remaining_conversation_id,
+                )
+            raise
+
+    return len(prepared_batches)

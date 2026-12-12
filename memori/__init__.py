@@ -122,6 +122,7 @@ class Memori:
         api_key: str | None = None,
         base_url: str | None = None,
         use_rust_core: bool | None = None,
+        augmentation_mode: str = "immediate",
     ) -> None:
         """Initialize Memori with cloud mode or a user-provided connection.
 
@@ -131,13 +132,22 @@ class Memori:
             api_key: Optional Memori Cloud API key. Defaults to `MEMORI_API_KEY`.
             base_url: Optional Memori Cloud API base URL. Defaults to `MEMORI_API_URL_BASE`.
             use_rust_core: When not None, overrides env for BYODB Rust engine use.
+            augmentation_mode: "immediate" processes each response as it arrives;
+                "batch" buffers responses until flush_augmentation() is called.
         """
         from memori._logging import set_truncate_enabled
 
         self.config = Config()
+
+        if augmentation_mode not in ("immediate", "batch"):
+            raise ValueError("augmentation_mode must be either 'immediate' or 'batch'")
+
+        self.config.augmentation_mode = augmentation_mode
         self.config.api_key = api_key or os.environ.get("MEMORI_API_KEY", None)
+
         if base_url is not None:
             self.config.api_url_base = base_url
+
         self.config.session_id = uuid4()
         self.config.debug_truncate = debug_truncate
         set_truncate_enabled(debug_truncate)
@@ -181,8 +191,10 @@ class Memori:
         self.config.cloud = True
         self.config.byodb = False
         api_key = self.config.api_key
+
         if api_key is None or api_key == "":
             raise MissingMemoriApiKeyError()
+
         return None
 
     def attribution(
@@ -225,6 +237,26 @@ class Memori:
         self.config.session_id = session_id
         return self
 
+    def flush_augmentation(self) -> int:
+        """Submit buffered conversation turns for memory extraction.
+
+        This is useful when ``augmentation_mode="batch"`` is enabled.
+
+        Returns:
+            The number of batches submitted for processing.
+        """
+        from memori.memory.augmentation._handler import (
+            flush_augmentation as flush_pending_augmentation,
+        )
+
+        if self.config.augmentation is None:
+            return 0
+
+        return flush_pending_augmentation(
+            self.config,
+            self.config.augmentation,
+        )
+
     def recall(
         self, query: str, limit: int | None = None
     ) -> list[RecallFact] | CloudRecallResponse:
@@ -249,6 +281,7 @@ class Memori:
                 limit=resolved_limit,
                 dense_limit=self.config.recall_embeddings_limit,
             )
+
         return Recall(self.config).search_facts(query, limit)
 
     def delete_entity_memories(self, entity_id: str | None = None) -> None:
@@ -355,8 +388,10 @@ class Memori:
         """
         storage = getattr(self.config, "storage", None)
         adapter = getattr(storage, "adapter", None) if storage is not None else None
+
         if adapter is None:
             return
+
         try:
             adapter.close()
         except Exception:  # nosec B110
@@ -371,6 +406,7 @@ class Memori:
     def embed_texts(self, texts: str | list[str], *, async_: bool = False) -> Any:
         """Generate embedding vectors for one or many input strings."""
         embeddings_cfg = self.config.embeddings
+
         return embed_texts(
             texts,
             model=embeddings_cfg.model,

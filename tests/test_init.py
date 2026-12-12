@@ -399,3 +399,43 @@ def test_delete_entity_memories_rejected_for_cockroach_connection_string(
 
     assert mem.config.byodb is False
     assert str(e.value) == "delete_entity_memories is only available in BYODB mode"
+
+
+def test_memori_batch_augmentation_mode(mocker):
+    mock_conn = mocker.Mock(spec=["cursor", "commit", "rollback"])
+    mock_conn.__module__ = "psycopg"
+    type(mock_conn).__module__ = "psycopg"
+    mock_conn.cursor = mocker.MagicMock()
+
+    mem = Memori(conn=lambda: mock_conn, augmentation_mode="batch")
+
+    assert mem.config.augmentation_mode == "batch"
+
+
+def test_memori_rejects_invalid_augmentation_mode(mocker):
+    mock_conn = mocker.Mock(spec=["cursor", "commit", "rollback"])
+    mock_conn.__module__ = "psycopg"
+    type(mock_conn).__module__ = "psycopg"
+    mock_conn.cursor = mocker.MagicMock()
+
+    with pytest.raises(ValueError, match="augmentation_mode"):
+        Memori(conn=lambda: mock_conn, augmentation_mode="invalid")
+
+
+def test_flush_augmentation_calls_handler(mocker):
+    mock_conn = mocker.Mock(spec=["cursor", "commit", "rollback"])
+    mock_conn.__module__ = "psycopg"
+    type(mock_conn).__module__ = "psycopg"
+    mock_conn.cursor = mocker.MagicMock()
+
+    mem = Memori(conn=lambda: mock_conn, augmentation_mode="batch")
+
+    flush_mock = mocker.patch(
+        "memori.memory.augmentation._handler.flush_augmentation",
+        return_value=2,
+    )
+
+    result = mem.flush_augmentation()
+
+    assert result == 2
+    flush_mock.assert_called_once_with(mem.config, mem.config.augmentation)
