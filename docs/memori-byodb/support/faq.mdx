@@ -58,6 +58,24 @@ It runs in the background after each conversation or agent trace and extracts fa
 
 Yes, you can register multiple clients on the same Memori instance. Memories are shared across providers since they're linked to entities, not providers.
 
+
+### How can I delete a user's memories?
+
+In Memori BYODB, use `delete_entity_memories()` to delete the stored memories associated with an entity.
+
+```python
+# Delete memories for the currently configured entity
+mem.delete_entity_memories()
+
+# Or specify an entity explicitly
+mem.delete_entity_memories(entity_id="user_123")
+```
+
+If `entity_id` is omitted, Memori uses the entity ID configured on the current instance.
+
+**Note:** This method is available only in BYODB mode. It deletes the entity's stored facts and knowledge graph records but preserves conversation history. It does not provide deletion of individual memories.
+
+
 ### Can I migrate between Memori Cloud and BYODB?
 
 Yes, both use the same SDK.<br />
