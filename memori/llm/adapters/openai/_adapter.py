@@ -50,7 +50,8 @@ class Adapter(BaseLlmAdaptor):
             if isinstance(input_val, str):
                 messages.append({"role": "user", "content": input_val})
             elif isinstance(input_val, list):
-                for item in input_val:
+                # History is prepended to input only. Instructions are separate.
+                for item in self._exclude_injected_messages(input_val, payload):
                     if isinstance(item, dict):
                         role, content = (
                             item.get("role", "user"),
@@ -71,7 +72,7 @@ class Adapter(BaseLlmAdaptor):
                             text = " ".join(text_parts)
                             if text.strip():
                                 messages.append({"role": role, "content": text})
-            return self._exclude_injected_messages(messages, payload)
+            return messages
 
         messages = query.get("messages", [])
         return self._exclude_injected_messages(messages, payload)
