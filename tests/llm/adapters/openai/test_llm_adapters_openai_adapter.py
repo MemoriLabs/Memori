@@ -6,9 +6,13 @@ from memori._config import Config
 from memori.llm._base import BaseInvoke
 from memori.llm.adapters.openai._adapter import Adapter
 from memori.llm.helpers.query_extraction import extract_user_query
+from memori.llm.helpers.serialization import format_kwargs
 from memori.llm.invoke.invoke import Invoke, InvokeAsync
 from memori.llm.invoke.iterator import AsyncIterator, Iterator
-from memori.llm.pipelines.conversation_injection import inject_conversation_messages
+from memori.llm.pipelines.conversation_injection import (
+    _normalize_input_history,
+    inject_conversation_messages,
+)
 from memori.llm.pipelines.recall_injection import inject_recalled_facts
 
 
@@ -194,6 +198,23 @@ def test_responses_get_formatted_query_with_injected_messages():
     result = Adapter().get_formatted_query(payload)
     assert len(result) == 1
     assert result[0] == {"role": "user", "content": "Actual query"}
+
+
+def test_responses_excludes_replayed_input_without_dropping_instructions():
+    instructions = "You are a helpful customer support agent."
+    question = "Does Memori support BAML?"
+    kwargs, count = _normalize_input_history(
+        {"instructions": instructions, "input": question},
+        [{"role": "user", "content": "Is Js/Ts SDK coming ?"}],
+    )
+    query = format_kwargs(
+        kwargs, uses_protobuf=False, framework_provider=None, injected_count=count
+    )
+
+    assert Adapter().get_formatted_query({"conversation": {"query": query}}) == [
+        {"role": "system", "content": instructions},
+        {"role": "user", "content": question},
+    ]
 
 
 def test_responses_get_formatted_response_with_output_message():
