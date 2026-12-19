@@ -43,8 +43,9 @@ def _load_env_file() -> None:
             continue
 
         value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
-            value = value[1:-1]
+        closing = value.find(value[0], 1) if value[:1] in {"'", '"'} else -1
+        if closing != -1:
+            value = value[1:closing]
         else:
             value = value.split(" #", 1)[0].strip()
 
@@ -59,7 +60,7 @@ def main():
 
     options: dict[str, dict[str, Any]] = {
         "cockroachdb": {
-            "description": "Manager a CockroachDB cluster",
+            "description": "Manage a CockroachDB cluster",
             "params": ["cluster", "<start | claim | delete>"],
             "obj": CockroachDBClusterManager,
         },
