@@ -126,6 +126,32 @@ class TestCliEntrypoint:
         assert os.environ["MEMORI_API_KEY"] == "exported-key"
         mock_manager_cls.assert_called_once()
 
+    @pytest.mark.parametrize(
+        "line, expected",
+        [
+            ('MEMORI_API_KEY="dotenv-key"', "dotenv-key"),
+            ("MEMORI_API_KEY='dotenv-key'", "dotenv-key"),
+            ('MEMORI_API_KEY="dotenv-key" # prod key', "dotenv-key"),
+            ("MEMORI_API_KEY='dotenv-key'  # prod key", "dotenv-key"),
+            ('MEMORI_API_KEY="dotenv #key"', "dotenv #key"),
+            ("MEMORI_API_KEY=dotenv-key # prod key", "dotenv-key"),
+        ],
+    )
+    @mock.patch("memori.__main__.ApiQuotaManager")
+    def test_cli_dotenv_quoted_values_and_inline_comments(
+        self, mock_manager_cls, line, expected, monkeypatch, tmp_path
+    ):
+        dotenv = tmp_path / ".env"
+        dotenv.write_text(line + "\n", encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.delenv("MEMORI_API_KEY", raising=False)
+
+        mock_manager_cls.return_value.execute.return_value = None
+
+        self.run_main_with_args(["quota"], load_env_file=True)
+
+        assert os.environ["MEMORI_API_KEY"] == expected
+
     def test_branding_displayed(self, capsys):
         self.run_main_with_args([])
         captured = capsys.readouterr()
