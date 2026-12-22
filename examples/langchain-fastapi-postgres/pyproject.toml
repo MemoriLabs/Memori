@@ -1,0 +1,25 @@
+[project]
+name = "memori-langchain-fastapi-postgres-example"
+version = "0.1.0"
+description = "Memori example with LangChain, FastAPI, and PostgreSQL"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.115.0",
+    "langchain-openai>=1.0.1",
+    "memori>=3.0.0",
+    "psycopg[binary]>=3.2.0",
+    "python-dotenv>=1.2.1",
+    "sqlalchemy>=2.0.44",
+    "uvicorn>=0.34.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.0",
+    "pytest>=8.4.2",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
