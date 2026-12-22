@@ -88,16 +88,16 @@ class Adapter(BaseLlmAdaptor):
 
     def get_formatted_response(self, payload):
         try:
-            payload["conversation"]["response"]
+            response_data = payload["conversation"]["response"]
         except KeyError:
             return []
 
         response = []
-        if not isinstance(payload["conversation"]["response"], list):
-            try:
-                candidates = payload["conversation"]["response"].get("candidates", None)
-            except KeyError:
+        if not isinstance(response_data, list):
+            if not isinstance(response_data, dict):
                 return []
+
+            candidates = response_data.get("candidates", None)
 
             if candidates is not None:
                 # Unstreamed
@@ -127,14 +127,15 @@ class Adapter(BaseLlmAdaptor):
                             if len(text) > 0:
                                 response.append(
                                     {
-                                        "role": content["role"],
+                                        "role": content.get("role", None),
                                         "text": "".join(text),
                                         "type": "text",
                                     }
                                 )
         elif (
-            len(payload["conversation"]["response"]) > 0
-            and "candidates" in payload["conversation"]["response"][0]
+            len(response_data) > 0
+            and isinstance(response_data[0], dict)
+            and "candidates" in response_data[0]
         ):
             # Streamed
             # [
@@ -155,7 +156,9 @@ class Adapter(BaseLlmAdaptor):
             # ]
             text = []
             role = None
-            for entry in payload["conversation"]["response"]:
+            for entry in response_data:
+                if not isinstance(entry, dict):
+                    continue
                 candidates = entry.get("candidates", None)
                 if candidates is not None:
                     for candidate in candidates:
