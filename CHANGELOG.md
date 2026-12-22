@@ -14,6 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `query` raises `ValueError`, matching the existing `limit` validation and
   failing fast instead of issuing an empty recall against the database/LLM path.
 
+### Fixed
+
+- Fixed crash edge cases in the Google Gemini LLM adapter's
+  `get_formatted_response(...)`: non-dict/`None` response payloads now return
+  `[]` instead of raising `AttributeError`, non-dict streamed response chunks
+  are safely skipped instead of raising `TypeError`/`AttributeError`, and
+  unstreamed candidate content without a `role` now defaults to `None` instead
+  of raising `KeyError`.
+
 ## [3.3.6] - 2026-05-27
 
 ### Added

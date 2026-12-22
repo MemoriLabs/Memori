@@ -21,7 +21,15 @@ def test_get_formatted_query():
 
 def test_get_formatted_response_streamed():
     assert Adapter().get_formatted_response({}) == []
-    assert Adapter().get_formatted_query({"conversation": {"response": {}}}) == []
+    assert Adapter().get_formatted_response({"conversation": {"response": {}}}) == []
+    assert Adapter().get_formatted_response({"conversation": {"response": []}}) == []
+    assert Adapter().get_formatted_response({"conversation": {"response": None}}) == []
+    assert (
+        Adapter().get_formatted_response({"conversation": {"response": "error"}}) == []
+    )
+    assert (
+        Adapter().get_formatted_response({"conversation": {"response": [None]}}) == []
+    )
 
     assert Adapter().get_formatted_response(
         {
@@ -37,6 +45,7 @@ def test_get_formatted_response_streamed():
                             },
                         ]
                     },
+                    None,
                     {
                         "candidates": [
                             {"content": {"parts": [{"text": "ghi"}], "role": "model"}}
@@ -50,7 +59,23 @@ def test_get_formatted_response_streamed():
 
 def test_get_formatted_response_unstreamed():
     assert Adapter().get_formatted_response({}) == []
-    assert Adapter().get_formatted_query({"conversation": {"response": {}}}) == []
+    assert Adapter().get_formatted_response({"conversation": {"response": {}}}) == []
+    assert Adapter().get_formatted_response({"conversation": {"response": None}}) == []
+    assert (
+        Adapter().get_formatted_response({"conversation": {"response": "error"}}) == []
+    )
+
+    assert Adapter().get_formatted_response(
+        {
+            "conversation": {
+                "response": {
+                    "candidates": [
+                        {"content": {"parts": [{"text": "abc"}]}},
+                    ]
+                }
+            }
+        }
+    ) == [{"role": None, "text": "abc", "type": "text"}]
 
     assert Adapter().get_formatted_response(
         {
