@@ -264,6 +264,8 @@ _(unstreamed, streamed, synchronous and asynchronous)_
 ## Examples
 
 For more examples and demos, check out the [Memori Cookbook](https://github.com/MemoriLabs/memori-cookbook).
+For a local API example with LangChain, FastAPI, and PostgreSQL, see
+[examples/langchain-fastapi-postgres](examples/langchain-fastapi-postgres/README.md).
 
 ## Memori Advanced Augmentation
 
