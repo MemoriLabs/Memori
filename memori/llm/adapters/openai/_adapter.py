@@ -61,9 +61,12 @@ class Adapter(BaseLlmAdaptor):
                         elif isinstance(content, list):
                             text_parts = []
                             for c in content:
-                                if (
-                                    isinstance(c, dict)
-                                    and c.get("type") == "input_text"
+                                if isinstance(c, dict) and (
+                                    c.get("type") == "input_text"
+                                    or (
+                                        role == "assistant"
+                                        and c.get("type") == "output_text"
+                                    )
                                 ):
                                     text_parts.append(c.get("text", ""))
                                 elif isinstance(c, str):

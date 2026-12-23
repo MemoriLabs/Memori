@@ -164,6 +164,28 @@ def test_responses_get_formatted_query_list_input():
     assert result[0] == {"role": "user", "content": "First message"}
 
 
+def test_responses_get_formatted_query_replays_assistant_text():
+    history = [
+        {"role": "user", "content": [{"type": "input_text", "text": "Where?"}]},
+        {
+            "type": "message",
+            "role": "assistant",
+            "content": [
+                {"type": "output_text", "text": "In Paris."},
+                {"type": "refusal", "refusal": "Not part of the text"},
+            ],
+        },
+        {"role": "user", "content": "When?"},
+    ]
+    payload = {"conversation": {"query": {"input": history}}}
+
+    assert Adapter().get_formatted_query(payload) == [
+        {"role": "user", "content": "Where?"},
+        {"role": "assistant", "content": "In Paris."},
+        {"role": "user", "content": "When?"},
+    ]
+
+
 def test_responses_get_formatted_query_strips_memori_context():
     payload = {
         "conversation": {
