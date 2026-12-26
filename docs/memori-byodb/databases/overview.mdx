@@ -21,7 +21,7 @@ Memori is database-agnostic. With the BYODB (Bring Your Own Database) approach, 
 | **[MongoDB](/docs/memori-byodb/databases/mongodb)**         | Document-oriented, flexible schema | `pymongo`                  | `mongodb://host:27017`                              |
 | **[MySQL](/docs/memori-byodb/databases/mysql)**             | Existing MySQL infrastructure      | `pymysql` or `mysqlclient` | `mysql+pymysql://user:pass@host/db`                 |
 | **Neon**                                                    | Serverless PostgreSQL              | `psycopg2-binary`          | `postgresql://user:pass@ep-xxx.neon.tech/db`        |
-| **OceanBase**                                               | Distributed HTAP workloads         | `pyobvector`               | `mysql+pyobvector://user:pass@host:2881/db`         |
+| **OceanBase**                                               | Distributed HTAP workloads         | `pyobvector`               | `mysql+oceanbase://user:pass@host:2881/db`         |
 | **[Oracle](/docs/memori-byodb/databases/oracle)**           | Enterprise environments            | `oracledb` or `cx_Oracle`  | `oracle+oracledb://user:pass@host/service`          |
 | **[PostgreSQL](/docs/memori-byodb/databases/postgres)**     | Production, high concurrency       | `psycopg`                  | `postgresql+psycopg://user:pass@host/db`            |
 | **[SQLite](/docs/memori-byodb/databases/sqlite)**           | Development, prototyping           | Built-in (`sqlite3`)       | `sqlite:///memori.db`                               |
@@ -92,10 +92,13 @@ mem.config.storage.build()
 ```python {{ title: 'OceanBase' }}
 from memori import Memori
 from sqlalchemy import create_engine
+from sqlalchemy.dialects import registry
 from sqlalchemy.orm import sessionmaker
 
+registry.register("mysql.oceanbase", "pyobvector.schema.dialect", "OceanBaseDialect")
+
 engine = create_engine(
-    "mysql+pyobvector://user:password@localhost:2881/memori_db"
+    "mysql+oceanbase://user:password@localhost:2881/memori_db"
 )
 SessionLocal = sessionmaker(bind=engine)
 
