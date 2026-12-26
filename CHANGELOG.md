@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `query` raises `ValueError`, matching the existing `limit` validation and
   failing fast instead of issuing an empty recall against the database/LLM path.
 
+### Fixed
+
+- Recall injection no longer writes the recalled context into the caller's own
+  `messages` list and system message, where it accumulated on every call that
+  reused the list.
+
 ## [3.3.6] - 2026-05-27
 
 ### Added

@@ -1,3 +1,4 @@
+import copy
 import json
 from unittest.mock import Mock, patch
 
@@ -688,6 +689,43 @@ def test_inject_recalled_facts_extends_existing_system_message():
     assert "You are a helpful assistant." in result["messages"][0]["content"]
     assert "User likes pizza" in result["messages"][0]["content"]
     assert "Relevant context about the user" in result["messages"][0]["content"]
+
+
+@pytest.mark.parametrize(
+    "history",
+    [
+        [
+            {"role": "system", "content": "Be brief."},
+            {"role": "user", "content": "What do I like?"},
+        ],
+        [{"role": "user", "content": "What do I like?"}],
+    ],
+    ids=["with-system", "without-system"],
+)
+def test_inject_recalled_facts_leaves_caller_messages_unchanged(history):
+    invoke = _recall_pizza_invoke("openai")
+    original = copy.deepcopy(history)
+
+    with patch("memori.memory.recall.Recall") as mock_recall:
+        mock_recall.return_value.search_facts.return_value = [
+            {"content": "User likes pizza", "similarity": 0.9},
+        ]
+        for _ in range(3):
+            result = inject_recalled_facts(invoke, {"messages": history})
+
+            assert history == original
+            assert result["messages"][0]["role"] == "system"
+            assert result["messages"][0]["content"].count("<memori_context>") == 1
+            assert result["messages"][-1] == original[-1]
+
+
+def _recall_pizza_invoke(llm_provider):
+    config = Config()
+    config.storage = Mock()
+    config.storage.driver.entity.create.return_value = 1
+    config.entity_id = "test-entity"
+    config.llm.provider = llm_provider
+    return BaseInvoke(config, "test_method")
 
 
 def test_inject_recalled_facts_creates_system_message_when_none_exists():
