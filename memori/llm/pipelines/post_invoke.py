@@ -1,3 +1,10 @@
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+
+_AUGMENTATION_EXECUTOR = ThreadPoolExecutor(
+    max_workers=2,
+    thread_name_prefix="memori-aug",
+)
 import logging
 import time
 from typing import Any
