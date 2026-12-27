@@ -1,6 +1,10 @@
+from types import SimpleNamespace
+
+from memori.llm.pipelines import recall_injection
 from memori.llm.pipelines.recall_injection import (
     format_recalled_fact_lines,
     format_recalled_summary_lines,
+    inject_recalled_facts,
 )
 
 # --- format_recalled_fact_lines tests ---
@@ -149,3 +153,82 @@ def test_format_recalled_summary_lines_orders_primary_first():
         "- Fact 1 Additional Summary",
         "- Fact 2 Additional Summary",
     ]
+
+
+# --- inject_recalled_facts tests ---
+
+
+def _make_fake_invoke():
+    entity = SimpleNamespace(create=lambda _entity_id: "entity-1")
+    driver = SimpleNamespace(entity=entity)
+    storage = SimpleNamespace(driver=driver)
+    rust_core = SimpleNamespace(
+        retrieve_facts=lambda **_kwargs: [
+            {"content": "User prefers Tamil explanations", "date_created": None}
+        ]
+    )
+    config = SimpleNamespace(
+        cloud=False,
+        entity_id="user_123",
+        storage=storage,
+        rust_core=rust_core,
+        recall_facts_limit=5,
+        recall_embeddings_limit=5,
+        recall_relevance_threshold=0.5,
+        framework=SimpleNamespace(provider="none"),
+        llm=SimpleNamespace(provider="openai"),
+    )
+    return SimpleNamespace(config=config)
+
+
+def test_inject_recalled_facts_appends_to_list_system_content(monkeypatch):
+    monkeypatch.setattr(recall_injection, "extract_user_query", lambda _kw: "hello")
+    monkeypatch.setattr(
+        recall_injection, "_score_for_recall_threshold", lambda _fact: 1.0
+    )
+    monkeypatch.setattr(recall_injection, "llm_is_anthropic", lambda *_: False)
+    monkeypatch.setattr(recall_injection, "llm_is_bedrock", lambda *_: False)
+    monkeypatch.setattr(recall_injection, "llm_is_google", lambda *_: False)
+    monkeypatch.setattr(recall_injection, "agno_is_google", lambda *_: False)
+
+    invoke = _make_fake_invoke()
+    kwargs = {
+        "messages": [
+            {
+                "role": "system",
+                "content": [{"type": "text", "text": "You are helpful."}],
+            },
+            {"role": "user", "content": "hello"},
+        ]
+    }
+
+    result = inject_recalled_facts(invoke, kwargs)
+    content = result["messages"][0]["content"]
+
+    assert isinstance(content, list)
+    assert len(content) == 2
+    assert content[1]["type"] == "text"
+    assert "<memori_context>" in content[1]["text"]
+    assert "User prefers Tamil explanations" in content[1]["text"]
+
+
+def test_inject_recalled_facts_creates_messages_key_when_missing(monkeypatch):
+    monkeypatch.setattr(recall_injection, "extract_user_query", lambda _kw: "hello")
+    monkeypatch.setattr(
+        recall_injection, "_score_for_recall_threshold", lambda _fact: 1.0
+    )
+    monkeypatch.setattr(recall_injection, "llm_is_anthropic", lambda *_: False)
+    monkeypatch.setattr(recall_injection, "llm_is_bedrock", lambda *_: False)
+    monkeypatch.setattr(recall_injection, "llm_is_google", lambda *_: False)
+    monkeypatch.setattr(recall_injection, "agno_is_google", lambda *_: False)
+
+    invoke = _make_fake_invoke()
+    kwargs = {}
+
+    result = inject_recalled_facts(invoke, kwargs)
+
+    assert "messages" in result
+    assert len(result["messages"]) == 1
+    assert result["messages"][0]["role"] == "system"
+    assert "<memori_context>" in result["messages"][0]["content"]
+    assert "User prefers Tamil explanations" in result["messages"][0]["content"]
