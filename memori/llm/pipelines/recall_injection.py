@@ -211,9 +211,19 @@ def inject_recalled_facts(invoke, kwargs: dict) -> dict:
         existing_instructions = kwargs.get("instructions", "") or ""
         kwargs["instructions"] = existing_instructions + recall_context
     else:
-        messages = kwargs.get("messages", [])
+        messages = kwargs.get("messages")
+        if messages is None:
+            messages = []
+            kwargs["messages"] = messages
+
         if messages and messages[0].get("role") == "system":
-            messages[0]["content"] = messages[0]["content"] + recall_context
+            existing_content = messages[0].get("content")
+            if isinstance(existing_content, list):
+                existing_content.append(
+                    {"type": "text", "text": recall_context.lstrip("\n")}
+                )
+            else:
+                messages[0]["content"] = (existing_content or "") + recall_context
         else:
             messages.insert(
                 0,
