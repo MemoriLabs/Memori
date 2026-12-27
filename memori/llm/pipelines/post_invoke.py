@@ -129,16 +129,24 @@ def handle_post_response(invoke, kwargs, start_time, raw_response):
 
     MemoryManager(invoke.config).execute(payload)
     if invoke.config.augmentation is not None:
-        from memori.memory.augmentation._handler import handle_augmentation
+    from memori.memory.augmentation._handler import handle_augmentation
 
-        aug_input = format_augmentation_input(invoke, payload)
+    aug_input = format_augmentation_input(invoke, payload)
+    log_fn = lambda c: logger.debug("Response content: %s", truncate(str(c)))
 
+    if getattr(invoke.config, "async_augmentation", False):
+        _submit_augmentation_background(
+            config=invoke.config,
+            payload=aug_input,
+            kwargs=kwargs,
+            augmentation_manager=invoke.config.augmentation,
+            log_content=log_fn,
+        )
+    else:
         handle_augmentation(
             config=invoke.config,
             payload=aug_input,
             kwargs=kwargs,
             augmentation_manager=invoke.config.augmentation,
-            log_content=lambda c: logger.debug(
-                "Response content: %s", truncate(str(c))
-            ),
+            log_content=log_fn,
         )
