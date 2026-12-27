@@ -97,7 +97,50 @@ def format_augmentation_input(invoke, payload: dict) -> AugmentationInputData:
         session=SessionData(id=str(invoke.config.session_id)),
     )
 
+def _run_augmentation_safe(fn, *args, **kwargs) -> None:
+    try:
+        fn(*args, **kwargs)
+    except Exception:
+        logger.exception("Background augmentation failed")
 
+
+def _submit_augmentation_background(
+    config,
+    payload,
+    kwargs,
+    augmentation_manager,
+    log_content,
+) -> None:
+    from memori.memory.augmentation._handler import handle_augmentation
+
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+
+    if loop is not None and not loop.is_closed():
+        loop.run_in_executor(
+            _AUGMENTATION_EXECUTOR,
+            lambda: _run_augmentation_safe(
+                handle_augmentation,
+                config=config,
+                payload=payload,
+                kwargs=kwargs,
+                augmentation_manager=augmentation_manager,
+                log_content=log_content,
+            ),
+        )
+        return
+
+    _AUGMENTATION_EXECUTOR.submit(
+        _run_augmentation_safe,
+        handle_augmentation,
+        config=config,
+        payload=payload,
+        kwargs=kwargs,
+        augmentation_manager=augmentation_manager,
+        log_content=log_content,
+    )
 def handle_post_response(invoke, kwargs, start_time, raw_response):
     from memori.memory._manager import Manager as MemoryManager
 
