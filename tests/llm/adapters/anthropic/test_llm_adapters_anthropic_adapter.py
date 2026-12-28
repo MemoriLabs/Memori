@@ -60,3 +60,46 @@ def test_get_formatted_query_with_injected_messages():
         {"content": "new message", "role": "user"},
         {"content": "new response", "role": "assistant"},
     ]
+
+
+def test_get_formatted_response_streamed():
+    assert Adapter().get_formatted_response(
+        {
+            "conversation": {
+                "response": [
+                    {
+                        "type": "message_start",
+                        "message": {"role": "assistant", "content": []},
+                    },
+                    {
+                        "type": "content_block_delta",
+                        "delta": {"type": "text_delta", "text": "Hello "},
+                    },
+                    {
+                        "type": "content_block_delta",
+                        "delta": {"type": "text_delta", "text": "world"},
+                    },
+                    {"type": "message_stop"},
+                ]
+            }
+        }
+    ) == [{"role": "assistant", "text": "Hello world", "type": "text"}]
+
+
+def test_get_formatted_response_streamed_without_text():
+    assert (
+        Adapter().get_formatted_response(
+            {"conversation": {"response": [{"type": "message_stop"}]}}
+        )
+        == []
+    )
+    assert Adapter().get_formatted_response({"conversation": {"response": []}}) == []
+
+
+def test_get_formatted_response_without_content():
+    assert (
+        Adapter().get_formatted_response(
+            {"conversation": {"response": {"role": "assistant"}}}
+        )
+        == []
+    )

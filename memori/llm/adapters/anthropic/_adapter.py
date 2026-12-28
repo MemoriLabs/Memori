@@ -34,9 +34,17 @@ class Adapter(BaseLlmAdaptor):
 
     def get_formatted_response(self, payload):
         try:
-            content = payload["conversation"]["response"].get("content", None)
+            response_data = payload["conversation"]["response"]
         except KeyError:
             return []
+
+        if isinstance(response_data, list):
+            return self._get_formatted_streamed_response(response_data)
+
+        if not isinstance(response_data, dict):
+            return []
+
+        content = response_data.get("content", None)
 
         response = []
         if content is not None:
@@ -50,18 +58,36 @@ class Adapter(BaseLlmAdaptor):
             for entry in content:
                 response.append(
                     {
-                        "role": payload["conversation"]["response"].get("role", None),
+                        "role": response_data.get("role", None),
                         "text": entry["text"],
                         "type": entry["type"],
                     }
                 )
-        else:
-            # Streamed
-            """
-            REQUEST FOR CONTRIBUTION
-
-            How do we parse the messages when Anthropic streams the response?
-            """
-            raise RuntimeError("REQUEST FOR CONTRIBUTION")
-
         return response
+
+    @staticmethod
+    def _get_formatted_streamed_response(events):
+        # Streamed Anthropic responses arrive as a list of stream events:
+        # message_start carries the role and each content_block_delta
+        # carries a text_delta chunk of the assistant message.
+        role = None
+        text = []
+
+        for event in events:
+            if not isinstance(event, dict):
+                continue
+
+            if event.get("type") == "message_start":
+                message = event.get("message") or {}
+                role = message.get("role", role)
+            elif event.get("type") == "content_block_delta":
+                delta = event.get("delta") or {}
+                if delta.get("type") in (None, "text_delta"):
+                    chunk = delta.get("text")
+                    if isinstance(chunk, str) and len(chunk) > 0:
+                        text.append(chunk)
+
+        if len(text) == 0:
+            return []
+
+        return [{"role": role or "assistant", "text": "".join(text), "type": "text"}]
