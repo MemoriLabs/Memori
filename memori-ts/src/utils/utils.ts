@@ -47,6 +47,11 @@ export function formatSummariesFromFacts(facts: ParsedFact[]): string[] {
   );
 }
 
+// Cloud JSON can contain null rows even when the SDK types describe complete entries.
+function isPresent<T>(row: T | null | undefined): row is T {
+  return row != null;
+}
+
 /** @internal Groups cloud-returned summaries by fact ID and merges them into the fact objects. */
 function attachRawSummariesToFacts(facts: RecallItem[], summaries: RecallSummary[]): RecallItem[] {
   if (summaries.length === 0) return facts;
@@ -54,6 +59,7 @@ function attachRawSummariesToFacts(facts: RecallItem[], summaries: RecallSummary
   const summariesByFactId = new Map<number | string, RecallSummary[]>();
 
   for (const summary of summaries) {
+    if (!isPresent(summary)) continue;
     const summaryFactId = summary.entity_fact_id;
     const existing = summariesByFactId.get(summaryFactId) ?? [];
     existing.push(summary);
@@ -77,6 +83,7 @@ function attachRawSummariesToFacts(facts: RecallItem[], summaries: RecallSummary
 
 /** @internal Converts a raw API summary to the public `ParsedSummary` shape, filtering out entries with unparseable dates. */
 function normalizeSummary(summary: RecallSummary): ParsedSummary | undefined {
+  if (!isPresent(summary)) return undefined;
   const dateCreated = formatDate(summary.date_created);
   if (!dateCreated) return undefined;
 
@@ -128,7 +135,7 @@ export function extractFacts(response: CloudRecallResponse): ParsedFact[] {
 
   if (!Array.isArray(rawFacts)) return [];
 
-  const factsWithSummaries = attachRawSummariesToFacts(rawFacts, rawSummaries);
+  const factsWithSummaries = attachRawSummariesToFacts(rawFacts.filter(isPresent), rawSummaries);
 
   const facts: ParsedFact[] = [];
 
