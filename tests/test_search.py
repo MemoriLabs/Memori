@@ -357,6 +357,25 @@ def test_search_entity_facts_handles_missing_content():
     assert result[0].id == 1
 
 
+def test_hybrid_search_skips_missing_facts_before_applying_limit():
+    driver = MagicMock()
+    driver.get_embeddings.return_value = [
+        {"id": 1, "content_embedding": [1.0, 0.0]},
+        {"id": 2, "content_embedding": [0.8, 0.6]},
+        {"id": 3, "content_embedding": [0.6, 0.8]},
+    ]
+    # The closest fact was deleted between the embedding and content reads.
+    driver.get_facts_by_ids.return_value = [
+        {"id": 3, "content": "Drinks tea"},
+        {"id": 2, "content": "Prefers espresso"},
+    ]
+
+    result = search_facts(driver, 42, [1.0, 0.0], limit=1, query_text="coffee")
+
+    assert [fact.id for fact in result] == [2]
+    driver.get_facts_by_ids.assert_called_once()
+
+
 def test_search_entity_facts_maintains_similarity_order():
     mock_driver = MagicMock()
     mock_driver.get_embeddings.return_value = [
