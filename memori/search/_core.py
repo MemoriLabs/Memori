@@ -232,6 +232,8 @@ def search_entity_facts_core(
         fact_rows, content_map = _fetch_content_maps(
             entity_fact_driver, candidate_ids=candidate_ids
         )
+        # Facts deleted since the embedding read must not consume a result slot.
+        candidate_ids = [fid for fid in candidate_ids if fid in content_map]
 
     # Cast to FactId types - in cloud path these are int indices,
     # in DB path these are already FactId. Both are valid FactId values.
