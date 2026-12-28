@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The TypeScript SDK now skips null facts and summaries in cloud recall
+  responses while preserving valid entries in the same response.
+
 ### Added
 
 - Added input validation for the `query` argument of `Memori.recall(...)`: a

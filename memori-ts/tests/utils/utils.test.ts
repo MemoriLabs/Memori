@@ -154,6 +154,32 @@ describe('Utils', () => {
       ]);
     });
 
+    it.each(['facts', 'summaries', 'nested summaries'])(
+      'keeps valid recall results when %s contain a null row',
+      (field) => {
+        const summary = {
+          content: 'context',
+          date_created: '2023-01-01T11:00:00Z',
+          entity_fact_id: 1,
+          fact_id: 1,
+        };
+        const fact = { id: 1, content: 'fact1', rank_score: 0.8 };
+        const response = {
+          facts: field === 'facts' ? [null, fact] : [fact],
+          summaries: field === 'summaries' ? [null, summary] : [summary],
+        } as any;
+        if (field === 'nested summaries') response.facts[0].summaries = [null];
+
+        const result = extractFacts(response);
+
+        expect(result).toHaveLength(1);
+        expect(result[0].content).toBe('fact1');
+        expect(result[0].summaries).toEqual([
+          { content: 'context', dateCreated: '2023-01-01 11:00' },
+        ]);
+      }
+    );
+
     it('should ignore malformed summaries', () => {
       const response = {
         facts: [{ id: 1, content: 'fact1', rank_score: 0.8, summaries: [{ foo: 'bar' }] }],
