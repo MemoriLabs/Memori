@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `query` raises `ValueError`, matching the existing `limit` validation and
   failing fast instead of issuing an empty recall against the database/LLM path.
 
+### Fixed
+
+- Fixed the provisioning cache path on Windows: when neither `MEMORI_HOME` nor
+  `HOME` is set, it now uses the user's home folder instead of raising
+  `RuntimeError`.
+
 ## [3.3.6] - 2026-05-27
 
 ### Added
