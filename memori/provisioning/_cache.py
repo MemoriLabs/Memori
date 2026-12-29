@@ -64,7 +64,5 @@ def cache_key(
 
 
 def default_cache_path() -> Path:
-    home = os.environ.get("MEMORI_HOME") or os.environ.get("HOME")
-    if home is None:
-        raise RuntimeError("neither MEMORI_HOME nor HOME environment variable is set")
+    home = os.environ.get("MEMORI_HOME") or os.environ.get("HOME") or Path.home()
     return Path(home) / ".memori" / "provisioning.json"
