@@ -645,7 +645,7 @@ def test_download_urls_for_android_asset_use_maven_central():
     )
 
 
-def test_ensure_onnxruntime_dylib_uses_cached_binary(mocker, tmp_path):
+def test_ensure_onnxruntime_dylib_uses_cached_binary(mocker, monkeypatch, tmp_path):
     cache_root = tmp_path / ".cache" / "memori" / "onnxruntime" / "1.23.2"
     lib_path = cache_root / "onnxruntime-linux-x64-1.23.2" / "lib" / "libonnxruntime.so"
     lib_path.parent.mkdir(parents=True)
@@ -656,14 +656,17 @@ def test_ensure_onnxruntime_dylib_uses_cached_binary(mocker, tmp_path):
     mocker.patch("memori._rust_core.Path.home", return_value=tmp_path)
     mock_get = mocker.patch("memori._rust_core.requests.get")
 
-    os.environ.pop("ORT_DYLIB_PATH", None)
+    monkeypatch.setenv("ORT_DYLIB_PATH", "")  # Record prior state even if unset
+    monkeypatch.delenv("ORT_DYLIB_PATH", raising=False)
     _rust_core._ensure_onnxruntime_dylib()
 
     assert os.environ["ORT_DYLIB_PATH"] == str(lib_path)
     mock_get.assert_not_called()
 
 
-def test_ensure_onnxruntime_dylib_uses_versioned_cached_binary(mocker, tmp_path):
+def test_ensure_onnxruntime_dylib_uses_versioned_cached_binary(
+    mocker, monkeypatch, tmp_path
+):
     cache_root = tmp_path / ".cache" / "memori" / "onnxruntime" / "1.23.2"
     lib_path = (
         cache_root
@@ -679,14 +682,17 @@ def test_ensure_onnxruntime_dylib_uses_versioned_cached_binary(mocker, tmp_path)
     mocker.patch("memori._rust_core.Path.home", return_value=tmp_path)
     mock_get = mocker.patch("memori._rust_core.requests.get")
 
-    os.environ.pop("ORT_DYLIB_PATH", None)
+    monkeypatch.setenv("ORT_DYLIB_PATH", "")  # Record prior state even if unset
+    monkeypatch.delenv("ORT_DYLIB_PATH", raising=False)
     _rust_core._ensure_onnxruntime_dylib()
 
     assert os.environ["ORT_DYLIB_PATH"] == str(lib_path)
     mock_get.assert_not_called()
 
 
-def test_ensure_onnxruntime_dylib_uses_cached_android_aar_binary(mocker, tmp_path):
+def test_ensure_onnxruntime_dylib_uses_cached_android_aar_binary(
+    mocker, monkeypatch, tmp_path
+):
     cache_root = tmp_path / ".cache" / "memori" / "onnxruntime" / "1.23.2"
     lib_path = (
         cache_root
@@ -703,14 +709,17 @@ def test_ensure_onnxruntime_dylib_uses_cached_android_aar_binary(mocker, tmp_pat
     mocker.patch("memori._rust_core.Path.home", return_value=tmp_path)
     mock_get = mocker.patch("memori._rust_core.requests.get")
 
-    os.environ.pop("ORT_DYLIB_PATH", None)
+    monkeypatch.setenv("ORT_DYLIB_PATH", "")  # Record prior state even if unset
+    monkeypatch.delenv("ORT_DYLIB_PATH", raising=False)
     _rust_core._ensure_onnxruntime_dylib()
 
     assert os.environ["ORT_DYLIB_PATH"] == str(lib_path)
     mock_get.assert_not_called()
 
 
-def test_ensure_onnxruntime_dylib_extracts_android_aar_without_root(mocker, tmp_path):
+def test_ensure_onnxruntime_dylib_extracts_android_aar_without_root(
+    mocker, monkeypatch, tmp_path
+):
     archive_path = tmp_path / "onnxruntime-android-test.aar"
     with zipfile.ZipFile(archive_path, "w") as archive:
         archive.writestr("jni/arm64-v8a/libonnxruntime.so", "placeholder")
@@ -732,7 +741,8 @@ def test_ensure_onnxruntime_dylib_extracts_android_aar_without_root(mocker, tmp_
         side_effect=_copy_archive,
     )
 
-    os.environ.pop("ORT_DYLIB_PATH", None)
+    monkeypatch.setenv("ORT_DYLIB_PATH", "")  # Record prior state even if unset
+    monkeypatch.delenv("ORT_DYLIB_PATH", raising=False)
     _rust_core._ensure_onnxruntime_dylib()
 
     expected_lib_path = (
