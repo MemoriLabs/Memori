@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 
 from memori.provisioning import ProvisionResult
 from memori.provisioning._cache import ProvisionCache, cache_key, default_cache_path
@@ -84,3 +85,11 @@ def test_cache_writes_json(tmp_path):
     assert json.loads(path.read_text())["tidb-zero:memori"]["provider"] == "tidb-zero"
     if os.name != "nt":
         assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_default_cache_path_without_home(monkeypatch, tmp_path):
+    monkeypatch.delenv("MEMORI_HOME", raising=False)
+    monkeypatch.delenv("HOME", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+
+    assert default_cache_path() == tmp_path / ".memori" / "provisioning.json"
