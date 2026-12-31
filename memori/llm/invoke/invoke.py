@@ -9,7 +9,7 @@ from grpc.experimental.aio import UnaryStreamCall
 from memori._logging import truncate
 from memori._utils import merge_chunk
 from memori.llm._base import BaseInvoke
-from memori.llm._utils import client_is_bedrock
+from memori.llm._utils import client_is_bedrock, llm_is_google
 from memori.llm.invoke.iterable import Iterable as MemoriIterable
 from memori.llm.invoke.iterator import AsyncIterator as MemoriAsyncIterator
 from memori.llm.invoke.iterator import Iterator as MemoriIterator
@@ -21,14 +21,28 @@ from memori.llm.pipelines.recall_injection import inject_recalled_facts
 logger = logging.getLogger(__name__)
 
 
+def _prepare_request(invoke: BaseInvoke, kwargs: dict) -> dict:
+    # The Google SDK wraps a single Content in a list, but recall and history
+    # injection need that same shape before the SDK sees the request.
+    contents = kwargs.get("contents")
+    if contents is not None and llm_is_google(
+        invoke.config.framework.provider, invoke.config.llm.provider
+    ):
+        if (isinstance(contents, dict) and "parts" in contents) or hasattr(
+            contents, "parts"
+        ):
+            kwargs["contents"] = [contents]
+
+    kwargs = invoke.configure_for_streaming_usage(kwargs)
+    kwargs = inject_recalled_facts(invoke, kwargs)
+    return inject_conversation_messages(invoke, kwargs)
+
+
 class Invoke(BaseInvoke):
     def invoke(self, **kwargs):
         start = time.time()
 
-        kwargs = inject_conversation_messages(
-            self,
-            inject_recalled_facts(self, self.configure_for_streaming_usage(kwargs)),
-        )
+        kwargs = _prepare_request(self, kwargs)
 
         logger.debug(
             "Sending request to LLM - provider: %s, model: %s",
@@ -69,10 +83,7 @@ class InvokeAsync(BaseInvoke):
     async def invoke(self, **kwargs):
         start = time.time()
 
-        kwargs = inject_conversation_messages(
-            self,
-            inject_recalled_facts(self, self.configure_for_streaming_usage(kwargs)),
-        )
+        kwargs = _prepare_request(self, kwargs)
 
         logger.debug(
             "Sending async request to LLM - provider: %s, model: %s",
@@ -99,10 +110,7 @@ class InvokeAsyncIterator(BaseInvoke):
     async def invoke(self, **kwargs):
         start = time.time()
 
-        kwargs = inject_conversation_messages(
-            self,
-            inject_recalled_facts(self, self.configure_for_streaming_usage(kwargs)),
-        )
+        kwargs = _prepare_request(self, kwargs)
 
         raw_response = await self._method(**kwargs)
         if (
@@ -124,10 +132,7 @@ class InvokeAsyncStream(BaseInvoke):
     async def invoke(self, **kwargs):
         start = time.time()
 
-        kwargs = inject_conversation_messages(
-            self,
-            inject_recalled_facts(self, self.configure_for_streaming_usage(kwargs)),
-        )
+        kwargs = _prepare_request(self, kwargs)
 
         stream = await self._method(**kwargs)
 
@@ -143,10 +148,7 @@ class InvokeStream(BaseInvoke):
     async def invoke(self, **kwargs):
         start = time.time()
 
-        kwargs = inject_conversation_messages(
-            self,
-            inject_recalled_facts(self, self.configure_for_streaming_usage(kwargs)),
-        )
+        kwargs = _prepare_request(self, kwargs)
 
         raw_response = await self._method(**kwargs)
 

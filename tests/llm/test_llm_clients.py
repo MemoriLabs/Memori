@@ -216,6 +216,40 @@ def test_google_register_wraps_real_google_genai_client_and_injects_recall(
     assert "User likes tennis" in captured_kwargs["config"]["system_instruction"]
 
 
+@pytest.mark.parametrize("as_dict", [False, True])
+def test_google_single_content_with_history(config, google_client, mocker, as_dict):
+    genai = pytest.importorskip("google.genai")
+    config.cloud = True
+    config.entity_id = "user-123"
+    recall = mocker.patch(
+        "memori.memory.recall.Recall.search_facts",
+        return_value={
+            "facts": [],
+            "messages": [{"role": "assistant", "content": "Hello"}],
+        },
+    )
+    ingest = mocker.patch("memori.memory._manager.Manager.execute")
+    content = {"role": "user", "parts": [{"text": "Where next?"}]}
+    current = content if as_dict else genai.types.Content(**content)
+    with genai.Client(api_key="test-key") as client:
+        generate = mocker.patch.object(
+            client.models,
+            "generate_content",
+            return_value=genai.types.GenerateContentResponse(candidates=[]),
+        )
+        google_client.register(client)
+        client.models.generate_content(model="gemini-2.0-flash", contents=current)
+
+    recall.assert_called_once_with("Where next?")
+    assert generate.call_args.kwargs["contents"] == [
+        {"role": "model", "parts": [{"text": "Hello"}]},
+        current,
+    ]
+    assert ingest.call_args.args[0]["messages"] == [
+        {"role": "user", "type": None, "text": "Where next?"}
+    ]
+
+
 def test_google_register_skips_if_already_installed(google_client, mocker):
     mock_client = mocker.MagicMock()
     mock_client._version = "1.0.0"
