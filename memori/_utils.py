@@ -10,7 +10,7 @@ r"""
 
 import hashlib
 import json
-import re
+import unicodedata
 from datetime import datetime, timezone
 
 
@@ -47,8 +47,11 @@ def generate_uniq(terms: list):
     if terms is None or len(terms) == 0:
         return None
 
+    normalized = unicodedata.normalize("NFKC", "".join(terms)).casefold()
+    normalized = "".join(character for character in normalized if character.isalnum())
+
     sha256 = hashlib.sha256()
-    sha256.update(re.sub(r"[^a-z0-9]", "", "".join(terms).lower()).encode("utf-8"))
+    sha256.update(normalized.encode("utf-8"))
 
     return sha256.hexdigest()
 

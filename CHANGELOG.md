@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserved Unicode letters and digits in fact deduplication keys so distinct
+  non-English facts remain separate across Python storage drivers.
+
 ### Added
 
 - Added input validation for the `query` argument of `Memori.recall(...)`: a
